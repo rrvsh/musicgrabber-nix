@@ -15,8 +15,11 @@
       inherit (pkgs) lib;
 
       version = (builtins.fromTOML (builtins.readFile (projectRoot + "/pyproject.toml"))).project.version;
+      upstream = builtins.fromJSON (builtins.readFile (projectRoot + "/upstream.json"));
 
-      workspace = uv2nix.lib.workspace.loadWorkspace { workspaceRoot = projectRoot; };
+      workspace =
+        assert version == upstream.version;
+        uv2nix.lib.workspace.loadWorkspace { workspaceRoot = projectRoot; };
       pythonSet =
         (pkgs.callPackage pyproject-nix.build.packages {
           python = pkgs.python312;
@@ -133,30 +136,44 @@
       playwrightSources = {
         chromium = {
           x86_64-linux = {
-            url = "https://cdn.playwright.dev/builds/cft/145.0.7632.6/linux64/chrome-linux64.zip";
-            hash = "sha256-dJSO05xOzlSl/EwOWNQCeuSb+lhUU6NlGBnRu59irnM=";
+            url = "https://cdn.playwright.dev/builds/cft/159.0.8154.6/linux64/chrome-linux64.zip";
+            hash = "sha256-Gddc4+P4EfMzyIYeS4mTFXaXEqIuwCW1Ko17/Mnzmfk=";
           };
           aarch64-linux = {
-            url = "https://cdn.playwright.dev/dbazure/download/playwright/builds/chromium/1208/chromium-linux-arm64.zip";
-            hash = "sha256-9DFLCPuc9WZjYLzlRW+Df2pb+mViPK3/IOkkUozELsw=";
+            url = "https://cdn.playwright.dev/builds/cft/159.0.8154.6/linux-arm64/chrome-linux-arm64.zip";
+            hash = "sha256-GWGci/UOA0YzUSTpLkfIMJ+O86jlXHncXQCRx22dGZg=";
           };
           aarch64-darwin = {
-            url = "https://cdn.playwright.dev/builds/cft/145.0.7632.6/mac-arm64/chrome-mac-arm64.zip";
-            hash = "sha256-qXdgHeBS5IFIa4hZVmjq0+31v/uDPXHyc4aH7Wn2E7E=";
+            url = "https://cdn.playwright.dev/builds/cft/159.0.8154.6/mac-arm64/chrome-mac-arm64.zip";
+            hash = "sha256-eDKWZd9qOqZIbjrXypzDMh3ivvJwZI75+NzCVlHw8CA=";
           };
         };
         chromium-headless-shell = {
           x86_64-linux = {
-            url = "https://cdn.playwright.dev/builds/cft/145.0.7632.6/linux64/chrome-headless-shell-linux64.zip";
-            hash = "sha256-/xskLzTc9tTZmu1lwkMpjV3QV7XjP92D/7zRcFuVWT8=";
+            url = "https://cdn.playwright.dev/builds/cft/159.0.8154.6/linux64/chrome-headless-shell-linux64.zip";
+            hash = "sha256-pcaNqbYfyrcgiDvpZJKSpVzF1byesfwDzJBNk5Srh9Q=";
           };
           aarch64-linux = {
-            url = "https://cdn.playwright.dev/dbazure/download/playwright/builds/chromium/1208/chromium-headless-shell-linux-arm64.zip";
-            hash = "sha256-jckH5+eGJ4BhH1NAa5LIgf3/salKLAHW9XUOo5gob4c=";
+            url = "https://cdn.playwright.dev/builds/cft/159.0.8154.6/linux-arm64/chrome-headless-shell-linux-arm64.zip";
+            hash = "sha256-vbPWUHPvfEnL432TlPN76AjOn9OQaGVU6DY7IvTmcvo=";
           };
           aarch64-darwin = {
-            url = "https://cdn.playwright.dev/builds/cft/145.0.7632.6/mac-arm64/chrome-headless-shell-mac-arm64.zip";
-            hash = "sha256-45DjMIu0t7IEYdXOmIqpV/1/MKdEfx/8T7DWagh6Zhc=";
+            url = "https://cdn.playwright.dev/builds/cft/159.0.8154.6/mac-arm64/chrome-headless-shell-mac-arm64.zip";
+            hash = "sha256-KVBu5W3+034PE+391pr4DzDbpoO+Ce3xP08tgmdveJM=";
+          };
+        };
+        ffmpeg = {
+          x86_64-linux = {
+            url = "https://cdn.playwright.dev/dbazure/download/playwright/builds/ffmpeg/1013/ffmpeg-linux.zip";
+            hash = "sha256-5+WbgtmcKkTaSurejqzkkglNI/0dW7ePxbltOeCiakI=";
+          };
+          aarch64-linux = {
+            url = "https://cdn.playwright.dev/dbazure/download/playwright/builds/ffmpeg/1013/ffmpeg-linux-arm64.zip";
+            hash = "sha256-OTpALfzK0fIjWHaywNVGWwwAaRncYElcV//En3/oOVI=";
+          };
+          aarch64-darwin = {
+            url = "https://cdn.playwright.dev/dbazure/download/playwright/builds/ffmpeg/1013/ffmpeg-mac-arm64.zip";
+            hash = "sha256-runukRDgLHIcOLqR/O8Kd3N7q73hXUc1YAPsdj3uqvs=";
           };
         };
       };
@@ -171,50 +188,58 @@
         if pkgs.stdenv.hostPlatform.isDarwin then
           overrideBrowserSource playwrightComponents.chromium playwrightSources.chromium.${system}
         else
-          playwrightComponents.chromium.overrideAttrs (
-            previous:
-            {
-              src = overrideBrowserSource previous.src playwrightSources.chromium.${system};
-            }
-            // lib.optionalAttrs (system == "aarch64-linux") {
-              installPhase = ''
-                runHook preInstall
-                mkdir -p "$out/chrome-linux"
-                cp -R . "$out/chrome-linux"
-                wrapProgram "$out/chrome-linux/chrome" \
-                  --set-default SSL_CERT_FILE /etc/ssl/certs/ca-bundle.crt \
-                  --set-default FONTCONFIG_FILE ${pkgs.makeFontsConf { fontDirectories = [ ]; }}
-                runHook postInstall
-              '';
-              postFixup = ''
-                rm "$out/chrome-linux/libvulkan.so.1"
-                ln -s -t "$out/chrome-linux" "${lib.getLib pkgs.vulkan-loader}/lib/libvulkan.so.1"
-              '';
-            }
-          );
-      browsers =
-        assert pkgs.playwright-driver.browsersJSON.ffmpeg.revision == "1011";
-        pkgs.linkFarm "playwright-browsers-1.58" [
-          {
-            name = "chromium-1208";
-            path = chromium;
+          playwrightComponents.chromium.overrideAttrs (previous: {
+            src = overrideBrowserSource previous.src playwrightSources.chromium.${system};
+          });
+      browsers = pkgs.linkFarm "playwright-browsers-1.65.3" [
+        {
+          name = "chromium-1255";
+          path = chromium;
+        }
+        {
+          name = "chromium_headless_shell-1255";
+          path =
+            if pkgs.stdenv.hostPlatform.isDarwin then
+              overrideBrowserSource playwrightComponents.chromium-headless-shell
+                playwrightSources.chromium-headless-shell.${system}
+            else
+              playwrightComponents.chromium-headless-shell.overrideAttrs (previous: {
+                src = overrideBrowserSource previous.src playwrightSources.chromium-headless-shell.${system};
+              });
+        }
+        {
+          name = "ffmpeg-1013";
+          path = overrideBrowserSource playwrightComponents.ffmpeg playwrightSources.ffmpeg.${system};
+        }
+      ];
+
+      losslessVerifierSources = {
+        x86_64-linux = {
+          url = "https://github.com/FraysKosher/flac-verifier/releases/download/v4.1.4/flac-verifier-cli-4.1.4-x86_64-unknown-linux-musl.tar.gz";
+          hash = "sha256-dLX8oQ0wfquLhYMxnAK3jFLCTOFr4PxkB9EbYuU0HB8=";
+        };
+        aarch64-linux = {
+          url = "https://github.com/FraysKosher/flac-verifier/releases/download/v4.1.4/flac-verifier-cli-4.1.4-aarch64-unknown-linux-musl.tar.gz";
+          hash = "sha256-jqw1/frw8MbXwQhHhYccqUWUQR2w4IjwUOgMT39kafc=";
+        };
+      };
+      losslessVerifier =
+        if pkgs.stdenv.hostPlatform.isLinux then
+          pkgs.stdenvNoCC.mkDerivation {
+            pname = "flac-verifier";
+            version = "4.1.4";
+            src = pkgs.fetchurl losslessVerifierSources.${system};
+            sourceRoot = ".";
+            dontBuild = true;
+            installPhase = ''
+              runHook preInstall
+              install -Dm755 flac-verifier-rs "$out/bin/flac-verifier-rs"
+              install -Dm644 LICENSE "$out/share/licenses/flac-verifier/LICENSE"
+              runHook postInstall
+            '';
           }
-          {
-            name = "chromium_headless_shell-1208";
-            path =
-              if pkgs.stdenv.hostPlatform.isDarwin then
-                overrideBrowserSource playwrightComponents.chromium-headless-shell
-                  playwrightSources.chromium-headless-shell.${system}
-              else
-                playwrightComponents.chromium-headless-shell.overrideAttrs (previous: {
-                  src = overrideBrowserSource previous.src playwrightSources.chromium-headless-shell.${system};
-                });
-          }
-          {
-            name = "ffmpeg-1011";
-            path = playwrightComponents.ffmpeg;
-          }
-        ];
+        else
+          null;
 
       application = pkgs.stdenvNoCC.mkDerivation {
         pname = "musicgrabber-application";
@@ -222,8 +247,8 @@
         src = pkgs.fetchFromGitLab {
           owner = "g33kphr33k";
           repo = "musicgrabber";
-          rev = "b40c71d5be3951ecf9c4a208b2cbeddd5ec089e9";
-          hash = "sha256-MwOw4/vvPmWaOMIb3HHNQVJMJFm5rkSa30X2SU24RCg=";
+          rev = upstream.revision;
+          hash = upstream.sourceHash;
         };
         patches = [ (projectRoot + "/patches/native-package.patch") ];
         installPhase = ''
@@ -254,6 +279,7 @@
           inherit
             application
             browsers
+            losslessVerifier
             pythonEnv
             seleniumBrowser
             seleniumBrowserBinary
@@ -300,6 +326,9 @@
           export SE_OFFLINE="''${SE_OFFLINE:-true}"
           export YTDLP_AUTO_UPDATE="''${YTDLP_AUTO_UPDATE:-false}"
           export MUSICGRABBER_NATIVE_PACKAGE=true
+          ${lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+            export MUSICGRABBER_LOSSLESS_CHECK_BINARY="''${MUSICGRABBER_LOSSLESS_CHECK_BINARY:-${losslessVerifier}/bin/flac-verifier-rs}"
+          ''}
 
           mkdir -p -- "$(dirname -- "$DB_PATH")" "$(dirname -- "$COOKIES_FILE")" "$MUSIC_DIR"
           cd ${application}/share/musicgrabber
