@@ -1,6 +1,6 @@
 # musicgrabber-nix
 
-Standalone Nix package for [MusicGrabber](https://gitlab.com/g33kphr33k/musicgrabber), pinned to v4.4.3.
+Standalone Nix package for [MusicGrabber](https://gitlab.com/g33kphr33k/musicgrabber), pinned to v4.7.1.
 
 ## Run
 
@@ -28,6 +28,7 @@ The portable package includes:
 - Python 3.12 dependencies locked with uv
 - Chromium and Chromium headless shell for Playwright
 - SeleniumBase with an exact Chromium and ChromeDriver pair
+- the FLAC Verifier on Linux
 - Xvfb and Xauth on Linux
 - FFmpeg and ffprobe
 - Chromaprint's `fpcalc`
@@ -38,6 +39,8 @@ SeleniumBase supports Amazon album extraction. The package does not download a b
 SeleniumBase UC mode is intentionally headed. Linux runs it inside Xvfb. On macOS, MusicGrabber must run from an interactive graphical login session so Chrome can access WindowServer.
 
 Spotify playlist extraction uses Playwright and is supported. Monochrome uses its plain tracks API and does not require SeleniumBase, an account, or an API key.
+
+The optional SoundCloud DRM helper is not packaged. Sound analysis is also unavailable because upstream downloads non-free model weights on first use; the Nix package keeps its no-runtime-download boundary instead. The application detects both helpers as unavailable and continues with the remaining features.
 
 ## Checks
 
@@ -68,11 +71,11 @@ The networked test uses MusicGrabber's own three-track Spotify QA playlist and t
 
 ## Packaging design
 
-The flake uses flake-parts, import-tree, and small modules under `nix/`. It has one Nixpkgs input. The current Playwright browser component derivations are overridden with the coordinated Chromium revision 1208 sources required by the locked Python Playwright 1.58 wheel. Current Nixpkgs still provides the browser runtime libraries and FFmpeg revision 1011.
+The flake uses flake-parts, import-tree, and small modules under `nix/`. It has one Nixpkgs input. The Playwright component derivations are overridden with the coordinated Chromium 159 revision 1255 and FFmpeg revision 1013 assets required by the locked Python Playwright 1.65.3 wheel.
 
-Playwright remains pinned to its revision-1208 Chromium 145 assets. SeleniumBase uses current Nixpkgs' separate Chromium 153.0.8010.12 bundle with the exact matching ChromeDriver on every supported architecture. These cannot be combined because no matching Chromium 145 Linux ARM64 ChromeDriver is published.
+SeleniumBase uses current Nixpkgs' separate Chromium 153.0.8010.12 bundle with the exact matching ChromeDriver on every supported architecture. The application does not download either browser or either driver at runtime.
 
-The package version comes from `pyproject.toml`. The application source is pinned independently by commit and content hash. Native-package patches make the cookies path configurable, disable a Docker-specific volume warning, and connect Amazon album extraction to the packaged Selenium browser and driver.
+The package version comes from `pyproject.toml`. `upstream.json` records the authoritative tag, commit, source hash, upstream dependency inputs, and coordinated runtime pins. Native-package patches make paths configurable, disable a Docker-specific volume warning, and connect both Amazon and shared browser-page extraction to the packaged Selenium browser and driver.
 
 See [`docs/UPDATING.md`](docs/UPDATING.md) for the update workflow.
 

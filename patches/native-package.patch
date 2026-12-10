@@ -1,16 +1,42 @@
 diff --git a/core/constants.py b/core/constants.py
-index c857ab2..5a82dfd 100644
+index 0b1e919..7914e60 100644
 --- a/core/constants.py
 +++ b/core/constants.py
-@@ -222,7 +222,7 @@ MAX_FILENAME_LENGTH = 200        # Maximum characters in sanitised filenames
+@@ -327,7 +327,7 @@ MAX_FILENAME_LENGTH = 200        # Maximum characters in sanitised filenames
  # (.fNNN, .part, .temp) and dedup numbering like " (1)".
  MAX_FILENAME_BYTES = 255         # Per-component byte limit (NAME_MAX)
  FILENAME_STEM_RESERVE_BYTES = 40 # Headroom kept free below NAME_MAX for the stem
 -COOKIES_FILE = Path("/data/cookies.txt")  # yt-dlp cookies file path
 +COOKIES_FILE = Path(os.getenv("COOKIES_FILE", "/data/cookies.txt"))  # yt-dlp cookies file path
- AUDIO_EXTENSIONS = ['.flac', '.opus', '.m4a', '.webm', '.mp3', '.ogg']
- 
- # Directory names that library scans must never walk into. NAS and desktop
+ AUDIO_EXTENSIONS = ['.flac', '.opus', '.m4a', '.webm', '.mp3', '.ogg', '.aif', '.aiff']
+ # Incoming lossless formats normally pass through FLAC before conversion, or
+ # stop at FLAC with conversion off. An explicit AIFF target bypasses that
+@@ -436,7 +436,9 @@ SAVED_CHECK_LIMIT = 5000
+ # means the Dockerfile's version and both checksums together, and this version
+ # with them; every verdict recorded under another version is then checked
+ # again by the background pass.
+-LOSSLESS_CHECK_BINARY = "/opt/flac-verifier/flac-verifier-rs"
++LOSSLESS_CHECK_BINARY = os.getenv(
++    "MUSICGRABBER_LOSSLESS_CHECK_BINARY", "/opt/flac-verifier/flac-verifier-rs"
++)
+ LOSSLESS_CHECK_ENGINE_VERSION = "flac-verifier 4.1.4"
+ # A file usually takes two or three seconds; a long live recording, longer.
+ LOSSLESS_CHECK_TIMEOUT_SECONDS = 300
+@@ -451,8 +453,12 @@ LOSSLESS_CHECK_WORKERS = int(os.getenv("LOSSLESS_CHECK_WORKERS", "2"))
+ # redone in the background. The weights (Essentia's, from UPF's Music
+ # Technology Group, CC BY-NC-SA 4.0) are fetched into SOUND_MODELS_DIR (beside
+ # DB_PATH, further down) by the worker on first use, never baked into the image.
+-SOUND_ANALYSER_PYTHON = "/opt/sound-analyser/bin/python"
+-SOUND_ENGINE = "/opt/musicgrabber/library/sound_engine/engine.py"
++SOUND_ANALYSER_PYTHON = os.getenv(
++    "MUSICGRABBER_SOUND_ANALYSER_PYTHON", "/opt/sound-analyser/bin/python"
++)
++SOUND_ENGINE = os.getenv(
++    "MUSICGRABBER_SOUND_ENGINE", "/opt/musicgrabber/library/sound_engine/engine.py"
++)
+ SOUND_ENGINE_VERSION = "1"
+ STREAM_TOKEN_TTL_SECONDS = max(5, min(300, int(os.getenv("STREAM_TOKEN_TTL_SECONDS", "300"))))
+ # How long an HLS preview's server-side address stays playable. The browser keeps
 diff --git a/platforms/amazonalbum.py b/platforms/amazonalbum.py
 index 0f19b8b..96c925f 100644
 --- a/platforms/amazonalbum.py
@@ -21,7 +47,7 @@ index 0f19b8b..96c925f 100644
  import re
 -import shutil
  import time
- 
+
 +try:
 +    from platforms.selenium_runtime import browser_options
 +except ModuleNotFoundError:
@@ -32,8 +58,8 @@ index 0f19b8b..96c925f 100644
  # than the first: an album called "Poems by Heart" keeps its preposition
 @@ -73,20 +77,6 @@ def parse_album_title(title: str) -> tuple[str | None, str | None]:
      return (artist or None), (album or None)
- 
- 
+
+
 -def _browser_options() -> dict:
 -    options = {
 -        "uc": True,
@@ -53,19 +79,59 @@ index 0f19b8b..96c925f 100644
      if not url:
 @@ -105,7 +95,7 @@ def main() -> None:
          return
- 
+
      try:
 -        with SB(**_browser_options()) as sb:
 +        with SB(**browser_options()) as sb:
              sb.activate_cdp_mode(url)
              time.sleep(3)
- 
+
+diff --git a/platforms/browserpage.py b/platforms/browserpage.py
+index ad359ce..b83f78f 100644
+--- a/platforms/browserpage.py
++++ b/platforms/browserpage.py
+@@ -25,22 +25,13 @@ as its own process, so SeleniumBase's event loop stays out of uvicorn's.
+
+ import json
+ import os
+-import shutil
+ import time
+
++try:
++    from platforms.selenium_runtime import browser_options
++except ModuleNotFoundError:
++    from selenium_runtime import browser_options
+
+-def _browser_options() -> dict:
+-    options = {
+-        "uc": True,
+-        "test": True,
+-        "xvfb": True,
+-        "locale": "en",
+-        "chromium_arg": "no-sandbox,disable-dev-shm-usage",
+-    }
+-    if not shutil.which("google-chrome") and shutil.which("chromium"):
+-        options["use_chromium"] = True
+-        options["binary_location"] = shutil.which("chromium")
+-    return options
+
+
+ def main() -> None:
+@@ -63,7 +54,7 @@ def main() -> None:
+         return
+
+     try:
+-        with SB(**_browser_options()) as sb:
++        with SB(**browser_options()) as sb:
+             sb.activate_cdp_mode(url)
+             page = ""
+             deadline = time.time() + wait
 diff --git a/platforms/selenium_runtime.py b/platforms/selenium_runtime.py
 new file mode 100644
-index 0000000..25a858e
+index 0000000..ae6fe72
 --- /dev/null
 +++ b/platforms/selenium_runtime.py
-@@ -0,0 +1,141 @@
+@@ -0,0 +1,158 @@
 +"""Native-package SeleniumBase browser and driver configuration."""
 +
 +import os
@@ -145,6 +211,26 @@ index 0000000..25a858e
 +    return directory
 +
 +
++def _use_packaged_driver_directory(directory: Path) -> None:
++    from seleniumbase.core import browser_launcher
++
++    configured = str(directory)
++    installed_get_driver = browser_launcher.get_driver
++    if hasattr(installed_get_driver, "_musicgrabber_driver_dir"):
++        installed_get_driver._musicgrabber_driver_dir = configured
++        return
++
++    original_get_driver = installed_get_driver
++
++    def get_driver(*args, **kwargs):
++        # SeleniumBase resets NEW_DRIVER_DIR immediately before this call.
++        browser_launcher.override_driver_dir(get_driver._musicgrabber_driver_dir)
++        return original_get_driver(*args, **kwargs)
++
++    get_driver._musicgrabber_driver_dir = configured
++    browser_launcher.get_driver = get_driver
++
++
 +def browser_options() -> dict:
 +    options = {
 +        "uc": True,
@@ -186,16 +272,13 @@ index 0000000..25a858e
 +        if expected_version not in _version_output(browser):
 +            raise RuntimeError(f"Packaged browser does not report {expected_version}")
 +
-+        from seleniumbase.core.browser_launcher import override_driver_dir
-+
-+        override_driver_dir(
-+            str(_prepare_driver(driver_source, driver_directory, expected_version))
++        _use_packaged_driver_directory(
++            _prepare_driver(driver_source, driver_directory, expected_version)
 +        )
 +        work_directory = driver_directory.parent / "work"
 +        work_directory.mkdir(mode=0o700, parents=True, exist_ok=True)
 +        work_directory.chmod(0o700)
 +        os.chdir(work_directory)
-+        options["use_chromium"] = True
 +        options["binary_location"] = str(browser)
 +        options["driver_version"] = "keep"
 +        return options
@@ -208,10 +291,10 @@ index 0000000..25a858e
 +
 +    return options
 diff --git a/routes/basic.py b/routes/basic.py
-index 79b5a19..f15d816 100644
+index 767624b..47da2cb 100644
 --- a/routes/basic.py
 +++ b/routes/basic.py
-@@ -104,6 +104,8 @@ def _is_volume_mounted() -> bool:
+@@ -122,6 +122,8 @@ def _is_volume_mounted() -> bool:
      it's likely a mounted volume. This helps detect misconfigured setups
      where users forgot to mount their music directory.
      """
