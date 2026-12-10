@@ -1,3 +1,5 @@
 result
 .direnv/
 .envrc
+__pycache__/
+*.py[cod]

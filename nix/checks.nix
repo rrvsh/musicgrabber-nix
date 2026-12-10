@@ -1,3 +1,4 @@
+{ projectRoot, ... }:
 {
   perSystem =
     {
@@ -12,6 +13,17 @@
       checks = {
         package = musicgrabber;
 
+        updater =
+          pkgs.runCommand "musicgrabber-updater-check"
+            {
+              nativeBuildInputs = [ pkgs.python3 ];
+            }
+            ''
+              cd ${projectRoot}
+              python -m unittest tests/test_update_musicgrabber.py
+              touch "$out"
+            '';
+
         application =
           pkgs.runCommand "musicgrabber-application-check"
             {
@@ -23,14 +35,21 @@
               export COOKIES_FILE="$TMPDIR/state/cookies.txt"
               export MUSIC_DIR="$TMPDIR/music"
               export MUSICGRABBER_NATIVE_PACKAGE=true
+              export PLAYWRIGHT_BROWSERS_PATH="${musicgrabber.browsers}"
+              ${pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+                export MUSICGRABBER_LOSSLESS_CHECK_BINARY="${musicgrabber.losslessVerifier}/bin/flac-verifier-rs"
+                "$MUSICGRABBER_LOSSLESS_CHECK_BINARY" --version
+              ''}
               mkdir -p "$HOME" "$MUSIC_DIR" "$(dirname "$DB_PATH")"
               cd ${musicgrabber.application}/share/musicgrabber
               ${musicgrabber.pythonEnv}/bin/python - <<'PY'
               import apprise
               import bcrypt
+              import cryptography
               import Crypto
               import fastapi
               import httpx
+              import jwt
               import mutagen
               import playwright
               import pydantic
@@ -39,12 +58,24 @@
               import uvicorn
               import app
               import platforms.amazonalbum
-              from core.constants import COOKIES_FILE
+              import platforms.browserpage
+              from core.constants import COOKIES_FILE, VERSION
+              from library import sound_analysis
               from platforms.selenium_runtime import browser_options
+              from playwright.sync_api import sync_playwright
               from routes.basic import _is_volume_mounted
 
+              assert VERSION == "${musicgrabber.version}"
               assert str(COOKIES_FILE).endswith("state/cookies.txt")
               assert _is_volume_mounted() is True
+              assert sound_analysis.available() is False
+
+              with sync_playwright() as playwright_runtime:
+                  browser = playwright_runtime.chromium.launch(headless=True)
+                  page = browser.new_page()
+                  page.set_content("<title>MusicGrabber Nix probe</title>")
+                  assert page.title() == "MusicGrabber Nix probe"
+                  browser.close()
               PY
               touch "$out"
             '';

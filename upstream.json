@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "projectUrl": "https://gitlab.com/g33kphr33k/musicgrabber",
+  "tag": "v4.7.1",
+  "version": "4.7.1",
+  "revision": "4c6fdd460ca44d8cdb644ca6715992dab8f0f10c",
+  "sourceHash": "sha256-BE+rYqu6KRaVCd+x5xe2hNBr+rvBU25oJcTHwPIYwqI=",
+  "releasedAt": "2026-12-05",
+  "docker": {
+    "pythonImage": "3.15-slim",
+    "dependencies": [
+      "fastapi~=0.165.0",
+      "uvicorn[standard]~=0.54.0",
+      "httpx~=0.29.0",
+      "pydantic~=2.14.4",
+      "mutagen~=1.48.1",
+      "playwright~=1.65.2",
+      "apprise>=2.3,<3",
+      "bcrypt~=4.3.0",
+      "pycryptodome~=4.6.0",
+      "PyJWT[crypto]~=2.15.1",
+      "certifi>=2026.11.20"
+    ],
+    "seleniumBase": "seleniumbase>=4.59,<5"
+  },
+  "packaging": {
+    "python": "3.12",
+    "ytDlpTag": "2026.12.06",
+    "playwrightLockedVersion": "1.65.3",
+    "playwrightChromiumRevision": "1255",
+    "playwrightChromiumVersion": "159.0.8154.6",
+    "playwrightFfmpegRevision": "1013",
+    "seleniumChromiumVersion": "153.0.8010.12",
+    "losslessVerifierVersion": "4.1.4"
+  }
+}
