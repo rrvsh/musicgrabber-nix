@@ -75,7 +75,7 @@ The flake uses flake-parts, import-tree, and small modules under `nix/`. It has 
 
 SeleniumBase uses current Nixpkgs' separate Chromium 156.0.8078.4 bundle with the exact matching ChromeDriver on every supported architecture. The application does not download either browser or either driver at runtime.
 
-The package version comes from `pyproject.toml`. `upstream.json` records the authoritative tag, commit, source hash, upstream dependency inputs, and coordinated runtime pins. Native-package patches make paths configurable, disable a Docker-specific volume warning, and connect both Amazon and shared browser-page extraction to the packaged Selenium browser and driver.
+The package version comes from `pyproject.toml`. `upstream.json` records the authoritative tag, commit, source hash, upstream dependency inputs, and coordinated runtime pins. Native-package patches make paths configurable, disable a Docker-specific volume warning, and connect Amazon, shared browser-page, Zarz verification, and Tidal search extraction to the packaged Selenium browser and driver.
 
 See [`docs/UPDATING.md`](docs/UPDATING.md) for the update workflow.
 

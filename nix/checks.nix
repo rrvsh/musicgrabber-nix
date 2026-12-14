@@ -59,6 +59,8 @@
               import app
               import platforms.amazonalbum
               import platforms.browserpage
+              import toolkit.tidal_search
+              import toolkit.zarz_auth
               from core.constants import COOKIES_FILE, VERSION
               from library import sound_analysis
               from platforms.selenium_runtime import browser_options
@@ -116,16 +118,38 @@
                 sb_install.main = reject_download
 
                 from seleniumbase import SB
-                from platforms.selenium_runtime import browser_options
+                from toolkit.tidal_search import _browser_options as tidal_browser_options
+                from toolkit.zarz_auth import _browser_options as zarz_browser_options
 
                 marker = Path(os.environ["SELENIUM_CHECK_MARKER"])
-                with SB(**browser_options()) as browser:
+                driver_directory = Path(os.environ["MUSICGRABBER_SELENIUM_DRIVER_DIR"])
+                browser_binary = os.environ["MUSICGRABBER_SELENIUM_BROWSER"]
+
+                zarz_options = zarz_browser_options()
+                assert zarz_options["uc"] is True
+                assert zarz_options["binary_location"] == browser_binary
+                assert zarz_options["driver_version"] == "keep"
+                assert (driver_directory / "uc_driver").is_file()
+
+                tidal_options = tidal_browser_options()
+                assert "uc" not in tidal_options
+                assert tidal_options["headed"] is True
+                assert tidal_options["log_cdp_events"] is True
+                assert tidal_options["binary_location"] == browser_binary
+                assert tidal_options["driver_version"] == "keep"
+                assert (driver_directory / "chromedriver").is_file()
+
+                with SB(**tidal_options) as browser:
+                    browser.driver.get("data:text/html,<title>Tidal Nix probe</title>")
+                    assert browser.driver.title == "Tidal Nix probe"
+
+                with SB(**zarz_options) as browser:
                     browser.activate_cdp_mode(
                         "data:text/html,"
-                        "<title>Selenium Nix probe</title>"
+                        "<title>Zarz Nix probe</title>"
                         '<h1 id="ok">working</h1>'
                     )
-                    assert browser.cdp.evaluate("document.title") == "Selenium Nix probe"
+                    assert browser.cdp.evaluate("document.title") == "Zarz Nix probe"
                     assert (
                         browser.cdp.evaluate(
                             "document.querySelector('#ok').textContent"
@@ -145,6 +169,11 @@
               }
               ''
                 export HOME="$TMPDIR/home"
+                export MUSICGRABBER_SELENIUM_BROWSER="${musicgrabber.seleniumBrowserBinary}"
+                export MUSICGRABBER_SELENIUM_DRIVER_SOURCE="${musicgrabber.seleniumDriver}/bin/chromedriver"
+                export MUSICGRABBER_SELENIUM_DRIVER_DIR="$TMPDIR/driver"
+                export MUSICGRABBER_SELENIUM_VERSION="${musicgrabber.seleniumVersion}"
+                export SE_OFFLINE=true
                 mkdir -p "$HOME"
 
                 browser_version="$("${musicgrabber.seleniumBrowserBinary}" --version)"
@@ -166,9 +195,32 @@
                     ;;
                 esac
 
+                cd ${musicgrabber.application}/share/musicgrabber
                 ${musicgrabber.pythonEnv}/bin/python - <<'PY'
+                import os
+                from pathlib import Path
+
                 import selenium
                 import seleniumbase
+                from toolkit.tidal_search import _browser_options as tidal_browser_options
+                from toolkit.zarz_auth import _browser_options as zarz_browser_options
+
+                browser_binary = os.environ["MUSICGRABBER_SELENIUM_BROWSER"]
+                driver_directory = Path(os.environ["MUSICGRABBER_SELENIUM_DRIVER_DIR"])
+
+                zarz_options = zarz_browser_options()
+                assert zarz_options["uc"] is True
+                assert zarz_options["binary_location"] == browser_binary
+                assert zarz_options["driver_version"] == "keep"
+                assert (driver_directory / "uc_driver").is_file()
+
+                tidal_options = tidal_browser_options()
+                assert "uc" not in tidal_options
+                assert tidal_options["headed"] is True
+                assert tidal_options["log_cdp_events"] is True
+                assert tidal_options["binary_location"] == browser_binary
+                assert tidal_options["driver_version"] == "keep"
+                assert (driver_directory / "chromedriver").is_file()
                 PY
 
                 touch "$out"

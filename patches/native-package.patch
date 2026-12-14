@@ -128,10 +128,10 @@ index ad359ce..b83f78f 100644
              deadline = time.time() + wait
 diff --git a/platforms/selenium_runtime.py b/platforms/selenium_runtime.py
 new file mode 100644
-index 0000000..ae6fe72
+index 0000000..6551e74
 --- /dev/null
 +++ b/platforms/selenium_runtime.py
-@@ -0,0 +1,158 @@
+@@ -0,0 +1,173 @@
 +"""Native-package SeleniumBase browser and driver configuration."""
 +
 +import os
@@ -154,29 +154,35 @@ index 0000000..ae6fe72
 +    return result.stdout.strip()
 +
 +
-+def _driver_is_usable(driver: Path, expected_version: str) -> bool:
++def _driver_is_usable(
++    driver: Path, expected_version: str, undetectable: bool
++) -> bool:
 +    if not driver.is_file():
 +        return False
 +
 +    try:
-+        from seleniumbase.undetected.patcher import Patcher
++        if undetectable:
++            from seleniumbase.undetected.patcher import Patcher
 +
-+        return (
-+            Patcher(executable_path=str(driver)).is_binary_patched()
-+            and expected_version in _version_output(driver)
-+        )
++            if not Patcher(executable_path=str(driver)).is_binary_patched():
++                return False
++        return expected_version in _version_output(driver)
 +    except Exception:
 +        return False
 +
 +
-+def _prepare_driver(source: Path, directory: Path, expected_version: str) -> Path:
++def _prepare_driver(
++    source: Path, directory: Path, expected_version: str, undetectable: bool
++) -> Path:
 +    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
 +    directory.chmod(0o700)
-+    driver = directory / "uc_driver"
-+    if _driver_is_usable(driver, expected_version):
++    driver = directory / ("uc_driver" if undetectable else "chromedriver")
++    if _driver_is_usable(driver, expected_version, undetectable):
 +        return directory
 +
-+    descriptor, temporary_name = tempfile.mkstemp(prefix=".uc_driver.", dir=directory)
++    descriptor, temporary_name = tempfile.mkstemp(
++        prefix=f".{driver.name}.", dir=directory
++    )
 +    os.close(descriptor)
 +    temporary = Path(temporary_name)
 +
@@ -184,12 +190,13 @@ index 0000000..ae6fe72
 +        shutil.copyfile(source, temporary)
 +        temporary.chmod(stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR)
 +
-+        from seleniumbase.undetected.patcher import Patcher
++        if undetectable:
++            from seleniumbase.undetected.patcher import Patcher
 +
-+        patcher = Patcher(executable_path=str(temporary))
-+        patcher.patch()
-+        if not patcher.is_binary_patched():
-+            raise RuntimeError("SeleniumBase did not patch ChromeDriver")
++            patcher = Patcher(executable_path=str(temporary))
++            patcher.patch()
++            if not patcher.is_binary_patched():
++                raise RuntimeError("SeleniumBase did not patch ChromeDriver")
 +
 +        if platform.system() == "Darwin":
 +            subprocess.run(
@@ -231,14 +238,17 @@ index 0000000..ae6fe72
 +    browser_launcher.get_driver = get_driver
 +
 +
-+def browser_options() -> dict:
-+    options = {
-+        "uc": True,
-+        "test": True,
-+        "xvfb": True,
-+        "locale": "en",
-+        "chromium_arg": "no-sandbox,disable-dev-shm-usage",
-+    }
++def browser_options(options: dict | None = None) -> dict:
++    if options is None:
++        options = {
++            "uc": True,
++            "test": True,
++            "xvfb": True,
++            "locale": "en",
++            "chromium_arg": "no-sandbox,disable-dev-shm-usage",
++        }
++    else:
++        options = dict(options)
 +
 +    browser_value = os.environ.get("MUSICGRABBER_SELENIUM_BROWSER", "").strip()
 +    driver_source_value = os.environ.get(
@@ -273,7 +283,12 @@ index 0000000..ae6fe72
 +            raise RuntimeError(f"Packaged browser does not report {expected_version}")
 +
 +        _use_packaged_driver_directory(
-+            _prepare_driver(driver_source, driver_directory, expected_version)
++            _prepare_driver(
++                driver_source,
++                driver_directory,
++                expected_version,
++                bool(options.get("uc")),
++            )
 +        )
 +        work_directory = driver_directory.parent / "work"
 +        work_directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -303,3 +318,95 @@ index 767624b..47da2cb 100644
      try:
          configured_music_dir = Path(get_setting("music_dir", str(MUSIC_DIR)))
          root_stat = os.stat("/")
+diff --git a/toolkit/tidal_search.py b/toolkit/tidal_search.py
+index 8d47493..b8c995a 100644
+--- a/toolkit/tidal_search.py
++++ b/toolkit/tidal_search.py
+@@ -4,7 +4,6 @@ import base64
+ import json
+ import os
+ from pathlib import Path
+-import shutil
+ import signal
+ import subprocess
+ import sys
+@@ -12,6 +11,7 @@ import tempfile
+ from urllib.parse import parse_qs, urlsplit
+
+ from core.constants import TIMEOUT_TIDAL_BROWSER_SEARCH
++from platforms.selenium_runtime import browser_options
+
+
+ # A public catalogue page with the global search field, available signed out.
+@@ -24,6 +24,18 @@ class TidalSearchError(RuntimeError):
+     """A search failure whose message is safe to show in logs."""
+
+
++def _browser_options():
++    return browser_options({
++        "headed": True,
++        "xvfb": True,
++        "no_screenshot": True,
++        "log_cdp_events": True,
++        "page_load_strategy": "eager",
++        "window_size": "1366,768",
++        "chromium_arg": "disable-dev-shm-usage",
++    })
++
++
+ def search(query, timeout=TIMEOUT_TIDAL_BROWSER_SEARCH):
+     """Run a fresh browser in a writable scratch directory with a hard deadline."""
+     root = str(Path(__file__).resolve().parent.parent)
+@@ -96,14 +108,7 @@ def _browser_search(query):
+     from selenium.webdriver.support import expected_conditions as conditions
+     from selenium.webdriver.support.ui import WebDriverWait
+
+-    options = dict(headed=True, xvfb=True, no_screenshot=True, log_cdp_events=True,
+-                   page_load_strategy="eager", window_size="1366,768",
+-                   chromium_arg="disable-dev-shm-usage")
+-    chromium = shutil.which("chromium")
+-    if not shutil.which("google-chrome") and chromium:
+-        options.update(use_chromium=True, binary_location=chromium)
+-
+-    with SB(**options) as sb:
++    with SB(**_browser_options()) as sb:
+         driver = sb.driver
+         driver.set_page_load_timeout(TIMEOUT_TIDAL_BROWSER_SEARCH)
+         driver.execute_cdp_cmd("Network.enable", {})
+diff --git a/toolkit/zarz_auth.py b/toolkit/zarz_auth.py
+index f229534..6696b01 100644
+--- a/toolkit/zarz_auth.py
++++ b/toolkit/zarz_auth.py
+@@ -8,11 +8,15 @@ import asyncio
+ import base64
+ import json
+ import os
+-import shutil
+ import time
+ from urllib.parse import urlencode
+
+ from core.constants import ZARZ_API_URL
++from platforms.selenium_runtime import browser_options
++
++
++def _browser_options():
++    return browser_options()
+
+
+ def main():
+@@ -22,14 +26,10 @@ def main():
+     challenge_id = os.environ.get("ZARZ_CHALLENGE_ID", "")
+     if not challenge_id or not all(c.isalnum() or c in "_-" for c in challenge_id):
+         raise ValueError("Invalid verification challenge")
+-    options = dict(uc=True, test=True, xvfb=True, locale="en",
+-                   chromium_arg="no-sandbox,disable-dev-shm-usage")
+-    if not shutil.which("google-chrome") and shutil.which("chromium"):
+-        options.update(use_chromium=True, binary_location=shutil.which("chromium"))
+     url = ZARZ_API_URL + "/challenge?" + urlencode({"id": challenge_id})
+     captured = {}
+     watched = set()
+-    with SB(**options) as sb:
++    with SB(**_browser_options()) as sb:
+         sb.activate_cdp_mode("about:blank")
+
+         async def on_response(event, tab):
