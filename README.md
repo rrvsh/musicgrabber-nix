@@ -73,9 +73,9 @@ The networked test uses MusicGrabber's own three-track Spotify QA playlist and t
 
 The flake uses flake-parts, import-tree, and small modules under `nix/`. It has one Nixpkgs input. The Playwright component derivations are overridden with the coordinated Chromium 159 revision 1255 and FFmpeg revision 1013 assets required by the locked Python Playwright 1.65.3 wheel.
 
-SeleniumBase uses current Nixpkgs' separate Chromium 153.0.8010.12 bundle with the exact matching ChromeDriver on every supported architecture. The application does not download either browser or either driver at runtime.
+SeleniumBase uses current Nixpkgs' separate Chromium 156.0.8078.4 bundle with the exact matching ChromeDriver on every supported architecture. The application does not download either browser or either driver at runtime.
 
-The package version comes from `pyproject.toml`. `upstream.json` records the authoritative tag, commit, source hash, upstream dependency inputs, and coordinated runtime pins. Native-package patches make paths configurable, disable a Docker-specific volume warning, and connect both Amazon and shared browser-page extraction to the packaged Selenium browser and driver.
+The package version comes from `pyproject.toml`. `upstream.json` records the authoritative tag, commit, source hash, upstream dependency inputs, and coordinated runtime pins. Native-package patches make paths configurable, disable a Docker-specific volume warning, and connect Amazon, shared browser-page, Zarz verification, and Tidal search extraction to the packaged Selenium browser and driver.
 
 See [`docs/UPDATING.md`](docs/UPDATING.md) for the update workflow.
 

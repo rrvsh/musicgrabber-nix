@@ -172,7 +172,7 @@ When a hunk moves, clone or check out the exact revision in a temporary director
 - makes FLAC Verifier and sound-analyser paths configurable;
 - bypasses the Docker mount heuristic for the native package;
 - adds the packaged Selenium browser/driver preparation module;
-- routes Amazon album and shared browser-page extraction through that module.
+- routes every Selenium call site, including Amazon, shared browser-page, Zarz verification, and Tidal search extraction, through that module.
 
 Run another clean `patch --dry-run` after regeneration. Do not carry rejected hunks, `.orig` files, or local paths into the repository.
 
