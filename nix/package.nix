@@ -76,21 +76,21 @@
           pythonEnvBase;
 
       playwrightComponents = pkgs.playwright-driver.components;
-      seleniumVersion = "153.0.8010.12";
+      seleniumVersion = "156.0.8078.4";
       seleniumDriverSources = {
         aarch64-darwin = {
           url = "https://storage.googleapis.com/chrome-for-testing-public/${seleniumVersion}/mac-arm64/chromedriver-mac-arm64.zip";
-          hash = "sha256-/ipGRAIKk+eWFNVHB0kyuesMAO00uf7A4dh+LubSSIY=";
+          hash = "sha256-l56LkxyHiUxf7Q5wj0gWZqMJUFMRFcJhuAvZBvyrc5c=";
           directory = "chromedriver-mac-arm64";
         };
         x86_64-linux = {
           url = "https://storage.googleapis.com/chrome-for-testing-public/${seleniumVersion}/linux64/chromedriver-linux64.zip";
-          hash = "sha256-t9X3wSD3gn81OLQW4IuCQY63AvGLaAwYPwQRyNfy32k=";
+          hash = "sha256-rjbRsjkeaFJZTX3RvpY/gYygXxF8/F/ctBwz8wdK+os=";
           directory = "chromedriver-linux64";
         };
         aarch64-linux = {
           url = "https://storage.googleapis.com/chrome-for-testing-public/${seleniumVersion}/linux-arm64/chromedriver-linux-arm64.zip";
-          hash = "sha256-cTOhuFfydK4o899SjO39GzX+s69m7hW1lsAHVXk51QI=";
+          hash = "sha256-Nf2hl6/nqGwPeaDJSD+xOWZVfL4qM2oFLmm0lXD55NA=";
           directory = "chromedriver-linux-arm64";
         };
       };
