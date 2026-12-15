@@ -70,7 +70,7 @@ Choose the highest `vMAJOR.MINOR.PATCH` tag. Ignore development branches and pre
 - the tagged `Dockerfile` dependency blocks;
 - `core/constants.py`'s `VERSION`.
 
-The updater performs these checks without executing upstream code:
+The `check` command verifies the source hash, Docker dependencies, native patch and version of the release pinned in `upstream.json`. It does not discover new releases or review the changelog. Check those separately before updating.
 
 ```console
 python3 scripts/update_musicgrabber.py check
