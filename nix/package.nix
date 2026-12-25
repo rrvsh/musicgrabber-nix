@@ -250,7 +250,10 @@
           rev = upstream.revision;
           hash = upstream.sourceHash;
         };
-        patches = [ (projectRoot + "/patches/native-package.patch") ];
+        patches = [
+          (projectRoot + "/patches/native-package.patch")
+          (projectRoot + "/patches/slskd-reauth.patch")
+        ];
         installPhase = ''
           runHook preInstall
           rm -f constants.py.orig
