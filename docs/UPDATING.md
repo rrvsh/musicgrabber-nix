@@ -4,7 +4,7 @@ This repository keeps application source, Python packages, browser bundles, nati
 
 ## Current upstream record
 
-The package builds [rrvsh/musicgrabber](https://github.com/rrvsh/musicgrabber) at v4.8.0 (2026-12-24). The initial fork preserves the original GitLab release commit and annotated tag. See `upstream.json` for the exact source hash, revision, dependency constraints and tool versions.
+The package builds [rrvsh/musicgrabber](https://github.com/rrvsh/musicgrabber) from a fork commit based on v4.8.0 (2026-12-24) with `POST /api/download/url`. The tag and release date describe the upstream base; the revision and hash identify the actual fork source. See `upstream.json` for the exact source hash, revision, dependency constraints and tool versions.
 
 Discover releases on GitLab. Review the release, then promote its original tag to the GitHub fork before updating the package. The updater checks the fork's tag and `prime` tip against the GitLab commit and fetches only from GitHub. If the fork gains local commits, pin the reviewed fork commit and hash manually; do not replace local changes with an upstream tag.
 
@@ -38,10 +38,10 @@ python3 scripts/update_musicgrabber.py check
 
 ## 2. Prefetch and inspect source
 
-Prefetch the exact commit behind the tag:
+Prefetch the exact reviewed fork commit:
 
 ```console
-revision=406fba03844cdacb9ea0f5bea05fc81e4cf65a1b
+revision=3dac3dfb500c1c2b74ac0a40263c11d99c3a1299
 nix store prefetch-file --json --unpack \
   "https://codeload.github.com/rrvsh/musicgrabber/tar.gz/$revision"
 ```

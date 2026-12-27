@@ -1,6 +1,6 @@
 # musicgrabber-nix
 
-Standalone Nix package for [the personal MusicGrabber fork](https://github.com/rrvsh/musicgrabber), pinned to v4.8.0.
+Standalone Nix package for [the personal MusicGrabber fork](https://github.com/rrvsh/musicgrabber), pinned to v4.8.0 plus [direct URL downloads](https://github.com/rrvsh/musicgrabber/pull/1).
 
 ## Run
 
