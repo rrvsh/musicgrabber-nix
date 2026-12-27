@@ -3,8 +3,8 @@
   "projectUrl": "https://github.com/rrvsh/musicgrabber",
   "tag": "v4.8.0",
   "version": "4.8.0",
-  "revision": "406fba03844cdacb9ea0f5bea05fc81e4cf65a1b",
-  "sourceHash": "sha256-zQ4eU9D+T3NKeESjTjIohptWroQJ3E6z17U9Ywps7uE=",
+  "revision": "3dac3dfb500c1c2b74ac0a40263c11d99c3a1299",
+  "sourceHash": "sha256-VheYWP6hvu76czL7EFr26YcwObZwKoBYlty/WdqvpmE=",
   "releasedAt": "2026-12-24",
   "docker": {
     "pythonImage": "3.15-slim",
