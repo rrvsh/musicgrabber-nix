@@ -1,21 +1,25 @@
 [project]
 name = "musicgrabber-runtime"
-version = "4.7.1"
+version = "4.8.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-  "fastapi~=0.165.0",
-  "uvicorn[standard]~=0.54.0",
-  "yt-dlp==2026.12.6",
+  "fastapi~=0.165.2",
+  "uvicorn[standard]~=0.56.0",
   "httpx~=0.29.0",
   "pydantic~=2.14.4",
   "mutagen~=1.48.1",
-  "playwright~=1.65.2",
-  "seleniumbase>=4.59,<5",
-  "apprise>=2.3,<3",
-  "bcrypt~=4.3.0",
-  "pycryptodome~=4.6.0",
+  "ytmusicapi==1.12.4",
+  "playwright~=1.65.3",
+  "apprise>=2.4,<3",
+  "pycryptodome~=4.7.0",
   "PyJWT[crypto]~=2.15.1",
+  "bcrypt~=5.1.0",
   "certifi>=2026.11.20",
+  "seleniumbase>=4.60,<5",
+  "Telethon>=1.45,<2",
+  "qrcode>=8,<9",
+  "pypng>=0.20220715.0",
+  "yt-dlp==2026.12.6",
 ]
 
 [tool.uv]

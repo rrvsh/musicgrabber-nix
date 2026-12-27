@@ -4,53 +4,13 @@ This repository keeps application source, Python packages, browser bundles, nati
 
 ## Current upstream record
 
-The packaged stable release is:
+The package builds [rrvsh/musicgrabber](https://github.com/rrvsh/musicgrabber) at v4.8.0 (2026-12-24). The initial fork preserves the original GitLab release commit and annotated tag. See `upstream.json` for the exact source hash, revision, dependency constraints and tool versions.
 
-- tag: `v4.7.1`
-- version: `4.7.1`
-- release commit: `4c6fdd460ca44d8cdb644ca6715992dab8f0f10c`
-- source hash: `sha256-BE+rYqu6KRaVCd+x5xe2hNBr+rvBU25oJcTHwPIYwqI=`
-- upstream commit date: `2026-12-05`
-- upstream tag page: <https://gitlab.com/g33kphr33k/musicgrabber/-/tags/v4.7.1>
+Discover releases on GitLab. Review the release, then promote its original tag to the GitHub fork before updating the package. The updater checks the fork's tag and `prime` tip against the GitLab commit and fetches only from GitHub. If the fork gains local commits, pin the reviewed fork commit and hash manually; do not replace local changes with an upstream tag.
 
-`upstream.json` is the machine-readable copy of this record. The revision is the commit behind the annotated tag, not the tag object's SHA.
+### Changes from 4.7.1
 
-### Dependency changes from 4.4.3
-
-Upstream's main Docker dependency constraints changed as follows:
-
-- Python image: `3.12-slim` to `3.15-slim`
-- FastAPI: `~=0.128.0` to `~=0.165.0`
-- Uvicorn: `~=0.40.0` to `~=0.54.0`
-- httpx: `~=0.28.1` to `~=0.29.0`
-- Pydantic: `~=2.12.5` to `~=2.14.4`
-- Mutagen: `~=1.47.0` to `~=1.48.1`
-- Playwright: `~=1.58.0` to `~=1.65.2`
-- Apprise: `~=1.9.3` to `>=2.3,<3`
-- bcrypt: `~=4.2.0` to `~=4.3.0`
-- pycryptodome: `~=3.23.0` to `~=4.6.0`
-- SeleniumBase: `>=4.54,<5` to `>=4.59,<5`
-- added `PyJWT[crypto]~=2.15.1`
-- added `certifi>=2026.11.20`
-
-The Nix lock resolves Playwright 1.65.3, SeleniumBase 4.60.1, Apprise 2.4.0, FastAPI 0.165.2, Uvicorn 0.54.0, pycryptodome 4.6.0, PyJWT 2.15.1, and cryptography 51.0.1. yt-dlp is deliberately pinned to stable tag `2026.12.06` because upstream's main image downloads its latest release instead of naming a version.
-
-The Nix package remains on stable Python 3.12. Upstream source and all locked main dependencies still support it; the available Nixpkgs Python 3.15 was a release candidate when this package was updated. Reconsider this deliberately when stable Python 3.15 is packaged.
-
-### Relevant release changes
-
-The 4.5 through 4.7 series is a large application update. Packaging-relevant changes include:
-
-- OpenID Connect support, adding PyJWT and cryptography.
-- Native and Winamp players, offline player support, scrobbling, retagging, naming templates, library health work, and many new static assets and routes.
-- Playwright 1.65 with Chromium 159 and FFmpeg revision 1013.
-- shared Selenium browser-page extraction in addition to Amazon album extraction.
-- FLAC Verifier 4.1.4 as a small standalone Linux binary.
-- optional sound analysis whose model weights are downloaded on first use upstream.
-- optional protected SoundCloud support with its own Python environment, Bento4, Widevine tooling, and plugin.
-- security fixes around authentication, long-form URL handling, settings ownership, symlinks, source credentials, and database failures.
-
-This package includes the FLAC Verifier on Linux. It intentionally leaves sound analysis and the protected SoundCloud helper unavailable: packaging them would add separate runtimes and, for sound analysis, permit a runtime model download. That would break this repository's no-runtime-download package boundary.
+The main dependencies moved to `requirements.txt`. The package now includes ytmusicapi, Telethon, qrcode and pypng. Telethon's pyaes dependency needs setuptools at build time. Uvicorn, bcrypt and pycryptodome also changed. The Linux FLAC Verifier is now 4.3.1. Python 3.12, the browser bundles and the yt-dlp pin are unchanged. No optional runtime downloads are enabled.
 
 ## 1. Discover the latest stable release
 
@@ -67,7 +27,7 @@ Choose the highest `vMAJOR.MINOR.PATCH` tag. Ignore development branches and pre
 - `commit.id` from the GitLab tag API;
 - `commit.committed_date`;
 - the top of `CHANGELOG.md` at that tag;
-- the tagged `Dockerfile` dependency blocks;
+- the tagged `Dockerfile` and `requirements.txt`;
 - `core/constants.py`'s `VERSION`.
 
 The `check` command verifies the source hash, Docker dependencies, native patch and version of the release pinned in `upstream.json`. It does not discover new releases or review the changelog. Check those separately before updating.
@@ -81,9 +41,9 @@ python3 scripts/update_musicgrabber.py check
 Prefetch the exact commit behind the tag:
 
 ```console
-revision=4c6fdd460ca44d8cdb644ca6715992dab8f0f10c
+revision=406fba03844cdacb9ea0f5bea05fc81e4cf65a1b
 nix store prefetch-file --json --unpack \
-  "https://gitlab.com/g33kphr33k/musicgrabber/-/archive/$revision/musicgrabber-$revision.tar.gz"
+  "https://codeload.github.com/rrvsh/musicgrabber/tar.gz/$revision"
 ```
 
 Put the returned SRI hash, revision, tag, date, and version in `upstream.json`. `nix/package.nix` reads the revision and hash from that file.
@@ -99,7 +59,7 @@ Review the source diff from the currently packaged revision. Pay particular atte
 
 ## 3. Update Python dependencies and uv lock
 
-Copy the main `pip install` constraints and the separate SeleniumBase constraint from the tagged Dockerfile into `pyproject.toml`. Keep additions made by this package explicit, such as the exact yt-dlp version.
+Copy the main constraints including SeleniumBase from the tagged `requirements.txt` into `pyproject.toml`. Keep additions made by this package explicit, such as the exact yt-dlp version.
 
 Refresh and verify the lock:
 
@@ -161,7 +121,7 @@ Check the patch before editing it:
 
 ```console
 source_dir=$(nix store prefetch-file --json --unpack \
-  "https://gitlab.com/g33kphr33k/musicgrabber/-/archive/$revision/musicgrabber-$revision.tar.gz" \
+  "https://codeload.github.com/rrvsh/musicgrabber/tar.gz/$revision" \
   | sed -n 's/.*"storePath":"\([^"]*\)".*/\1/p')
 patch --dry-run -p1 -d "$source_dir" < patches/native-package.patch
 ```
