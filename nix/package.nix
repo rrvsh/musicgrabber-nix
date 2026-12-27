@@ -51,6 +51,7 @@
                     })
                     [
                       "mouseinfo"
+                      "pyaes"
                       "pyautogui"
                       "pygetwindow"
                       "pyrect"
@@ -215,19 +216,19 @@
 
       losslessVerifierSources = {
         x86_64-linux = {
-          url = "https://github.com/FraysKosher/flac-verifier/releases/download/v4.1.4/flac-verifier-cli-4.1.4-x86_64-unknown-linux-musl.tar.gz";
-          hash = "sha256-dLX8oQ0wfquLhYMxnAK3jFLCTOFr4PxkB9EbYuU0HB8=";
+          url = "https://github.com/FraysKosher/flac-verifier/releases/download/v4.3.1/flac-verifier-cli-4.3.1-x86_64-unknown-linux-musl.tar.gz";
+          hash = "sha256-HqMmGdO39TPJJtOFFQOGruYpg9bbNxQR8RQKF/hcyN4=";
         };
         aarch64-linux = {
-          url = "https://github.com/FraysKosher/flac-verifier/releases/download/v4.1.4/flac-verifier-cli-4.1.4-aarch64-unknown-linux-musl.tar.gz";
-          hash = "sha256-jqw1/frw8MbXwQhHhYccqUWUQR2w4IjwUOgMT39kafc=";
+          url = "https://github.com/FraysKosher/flac-verifier/releases/download/v4.3.1/flac-verifier-cli-4.3.1-aarch64-unknown-linux-musl.tar.gz";
+          hash = "sha256-DgMiE50j/5ThhNbGFG652VzGBRLb8zu7lE1J2PCrBkY=";
         };
       };
       losslessVerifier =
         if pkgs.stdenv.hostPlatform.isLinux then
           pkgs.stdenvNoCC.mkDerivation {
             pname = "flac-verifier";
-            version = "4.1.4";
+            version = "4.3.1";
             src = pkgs.fetchurl losslessVerifierSources.${system};
             sourceRoot = ".";
             dontBuild = true;
@@ -244,8 +245,8 @@
       application = pkgs.stdenvNoCC.mkDerivation {
         pname = "musicgrabber-application";
         inherit version;
-        src = pkgs.fetchFromGitLab {
-          owner = "g33kphr33k";
+        src = pkgs.fetchFromGitHub {
+          owner = "rrvsh";
           repo = "musicgrabber";
           rev = upstream.revision;
           hash = upstream.sourceHash;
@@ -336,7 +337,7 @@
         '';
         meta = {
           description = "Self-hosted music acquisition and playlist synchronization tool";
-          homepage = "https://gitlab.com/g33kphr33k/musicgrabber";
+          homepage = upstream.projectUrl;
           license = lib.licenses.unlicense;
           mainProgram = "musicgrabber";
           platforms = [

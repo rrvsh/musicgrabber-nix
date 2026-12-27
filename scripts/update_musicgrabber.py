@@ -8,7 +8,6 @@ import dataclasses
 import datetime as dt
 import json
 import re
-import shlex
 import subprocess
 import sys
 import urllib.request
@@ -85,10 +84,7 @@ def latest_stable_release() -> Release:
 
 
 def archive_url(revision: str) -> str:
-    return (
-        "https://gitlab.com/g33kphr33k/musicgrabber/-/archive/"
-        f"{revision}/musicgrabber-{revision}.tar.gz"
-    )
+    return f"https://codeload.github.com/rrvsh/musicgrabber/tar.gz/{revision}"
 
 
 def prefetch_source(revision: str) -> tuple[str, Path]:
@@ -107,43 +103,26 @@ def prefetch_source(revision: str) -> tuple[str, Path]:
     return source_hash, store_path
 
 
-def parse_docker_inputs(dockerfile: str) -> DockerInputs:
+def parse_docker_inputs(dockerfile: str, requirements: str) -> DockerInputs:
     images = re.findall(r"^FROM python:([^\s]+)", dockerfile, flags=re.MULTILINE)
     if not images:
         raise UpdateError("Could not find a Python base image in upstream Dockerfile")
 
-    lines = dockerfile.splitlines()
-    try:
-        start = next(
-            index + 1
-            for index, line in enumerate(lines)
-            if line.strip()
-            in {"pip install --no-cache-dir \\", "RUN pip install --no-cache-dir \\"}
-        )
-    except StopIteration as error:
-        raise UpdateError("Could not find upstream's main pip dependency block") from error
-    dependency_lines: list[str] = []
-    for line in lines[start:]:
-        stripped = line.strip()
-        continued = stripped.endswith("\\")
-        dependency_lines.append(stripped.removesuffix("\\").strip())
-        if not continued:
-            break
-    dependencies = shlex.split(" ".join(dependency_lines))
-    if not dependencies or not any(item.startswith("fastapi") for item in dependencies):
-        raise UpdateError("Upstream's main pip dependency block was not recognised")
-
-    selenium_match = re.search(
-        r'RUN pip install --no-cache-dir ["\'](seleniumbase[^"\']+)["\']',
-        dockerfile,
-    )
-    if not selenium_match:
-        raise UpdateError("Could not find upstream's SeleniumBase constraint")
-
+    if "pip install --no-cache-dir -r /tmp/requirements.txt" not in dockerfile:
+        raise UpdateError("Unrecognised main dependency installation")
+    dependencies = [
+        line.partition("#")[0].strip()
+        for line in requirements.splitlines()
+        if line.partition("#")[0].strip()
+    ]
+    selenium = [item for item in dependencies if item.startswith("seleniumbase>=")]
+    if len(selenium) != 1 or not any(item.startswith("fastapi~=") for item in dependencies):
+        raise UpdateError("Unrecognised main requirements")
+    dependencies.remove(selenium[0])
     return DockerInputs(
         python_image=images[-1],
         dependencies=dependencies,
-        selenium_base=selenium_match.group(1),
+        selenium_base=selenium[0],
     )
 
 
@@ -367,7 +346,10 @@ def check_current(metadata: dict[str, Any]) -> None:
         raise UpdateError(
             f"Pinned source hash mismatch: {metadata['sourceHash']} != {source_hash}"
         )
-    inputs = parse_docker_inputs((source_path / "Dockerfile").read_text())
+    inputs = parse_docker_inputs(
+        (source_path / "Dockerfile").read_text(),
+        (source_path / "requirements.txt").read_text(),
+    )
     blockers = dependency_blockers(metadata, inputs)
     applies, details = patch_applies(source_path)
     if not applies:
@@ -390,8 +372,16 @@ def prepare_update(output_dir: Path, allow_blocked_pr: bool) -> int:
         print(f"Already at latest stable release {release.tag}.")
         return 0
 
+    # A GitLab release cannot replace local fork changes without explicit promotion.
+    tag = request_json(f"https://api.github.com/repos/rrvsh/musicgrabber/commits/{release.tag}")
+    prime = request_json("https://api.github.com/repos/rrvsh/musicgrabber/commits/prime")
+    if tag.get("sha") != release.revision or prime.get("sha") != release.revision:
+        raise UpdateError(f"Review and promote {release.tag} in the fork before packaging")
     source_hash, source_path = prefetch_source(release.revision)
-    inputs = parse_docker_inputs((source_path / "Dockerfile").read_text())
+    inputs = parse_docker_inputs(
+        (source_path / "Dockerfile").read_text(),
+        (source_path / "requirements.txt").read_text(),
+    )
     blockers = dependency_blockers(metadata, inputs)
     applies, patch_details = patch_applies(source_path)
     if not applies:

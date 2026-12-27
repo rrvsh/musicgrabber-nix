@@ -19,7 +19,7 @@ index 0b1e919..7914e60 100644
 +LOSSLESS_CHECK_BINARY = os.getenv(
 +    "MUSICGRABBER_LOSSLESS_CHECK_BINARY", "/opt/flac-verifier/flac-verifier-rs"
 +)
- LOSSLESS_CHECK_ENGINE_VERSION = "flac-verifier 4.1.4"
+ LOSSLESS_CHECK_ENGINE_VERSION = "flac-verifier 4.3.1"
  # A file usually takes two or three seconds; a long live recording, longer.
  LOSSLESS_CHECK_TIMEOUT_SECONDS = 300
 @@ -451,8 +453,12 @@ LOSSLESS_CHECK_WORKERS = int(os.getenv("LOSSLESS_CHECK_WORKERS", "2"))

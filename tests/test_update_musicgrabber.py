@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 SCRIPT = Path(__file__).parents[1] / "scripts" / "update_musicgrabber.py"
 SPEC = importlib.util.spec_from_file_location("update_musicgrabber", SCRIPT)
@@ -17,6 +18,22 @@ SPEC.loader.exec_module(updater)
 
 
 class UpdateMusicGrabberTests(unittest.TestCase):
+    def test_upstream_tag_cannot_bypass_fork_changes(self) -> None:
+        release = updater.Release("v4.9.0", "4.9.0", "a" * 40, "2027-01-01")
+        with (
+            patch.object(updater, "latest_stable_release", return_value=release),
+            patch.object(updater, "load_metadata", return_value={"version": "4.8.0"}),
+            patch.object(updater, "request_json", side_effect=[{"sha": "a" * 40}, {"sha": "b" * 40}]),
+            patch.object(updater, "prefetch_source") as fetch,
+        ):
+            with self.assertRaisesRegex(updater.UpdateError, "promote"):
+                updater.prepare_update(Path("."), False)
+            fetch.assert_not_called()
+        self.assertEqual(
+            updater.archive_url(release.revision),
+            "https://codeload.github.com/rrvsh/musicgrabber/tar.gz/" + release.revision,
+        )
+
     def test_selects_highest_stable_semver_tag(self) -> None:
         tags = [
             {
@@ -54,15 +71,19 @@ class UpdateMusicGrabberTests(unittest.TestCase):
 FROM python:3.15-slim AS build
 RUN pip install --no-cache-dir --upgrade pip setuptools wheel
 FROM python:3.15-slim
-RUN pip install --no-cache-dir \\
-    fastapi~=0.165.0 \\
-    "apprise>=2.3,<3" \\
-    "PyJWT[crypto]~=2.15.1"
-RUN pip install --no-cache-dir "seleniumbase>=4.59,<5"
+RUN pip install --no-cache-dir -r /tmp/requirements.txt
 RUN /other/bin/pip install unrelated
 """
-
-        inputs = updater.parse_docker_inputs(dockerfile)
+        requirements = """\
+# Main dependencies
+fastapi~=0.165.0
+apprise>=2.3,<3
+PyJWT[crypto]~=2.15.1
+seleniumbase>=4.59,<5
+"""
+        inputs = updater.parse_docker_inputs(dockerfile, requirements)
+        with self.assertRaises(updater.UpdateError):
+            updater.parse_docker_inputs(dockerfile, requirements + "seleniumbase>=5\n")
 
         self.assertEqual(inputs.python_image, "3.15-slim")
         self.assertEqual(

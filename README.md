@@ -1,6 +1,6 @@
 # musicgrabber-nix
 
-Standalone Nix package for [MusicGrabber](https://gitlab.com/g33kphr33k/musicgrabber), pinned to v4.7.1.
+Standalone Nix package for [the personal MusicGrabber fork](https://github.com/rrvsh/musicgrabber), pinned to v4.8.0.
 
 ## Run
 
